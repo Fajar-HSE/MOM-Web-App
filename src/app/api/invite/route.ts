@@ -1,6 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL
+  || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null)
+  || "https://mom-web-app.vercel.app";
+
 export async function POST(req: NextRequest) {
   try {
     const { email, role } = await req.json();
@@ -19,7 +23,7 @@ export async function POST(req: NextRequest) {
     );
 
     const { data, error } = await supabaseAdmin.auth.admin.inviteUserByEmail(email, {
-      redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/accept-invite`,
+      redirectTo: `${siteUrl}/accept-invite`,
     });
 
     if (error) throw error;
