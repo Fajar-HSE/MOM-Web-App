@@ -42,25 +42,24 @@ export default function MeetingDetailPage() {
 
   // Modal state
   const [showAddAction, setShowAddAction] = useState(false);
-  const [actionForm, setActionForm] = useState({ assigneeEmail: "", task: "", dueDate: "" });
+  const [actionForm, setActionForm] = useState({ assigneeId: "", task: "", dueDate: "" });
   const [actionSubmitting, setActionSubmitting] = useState(false);
 
-  // Profile cache for email suggestions
-  const [profileCache, setProfileCache] = useState<Record<string, string>>({});
+  // Team members for assignee dropdown
+  const [teamMembers, setTeamMembers] = useState<{ id: string; name: string; email: string }[]>([]);
 
   useEffect(() => {
     loadMeeting();
-    loadProfileCache();
+    loadTeamMembers();
   }, [meetingId]);
 
-  const loadProfileCache = async () => {
+  const loadTeamMembers = async () => {
     const { data: profiles } = await supabase
       .from("profiles")
-      .select("id, email");
+      .select("id, name, email")
+      .order("name", { ascending: true });
     if (profiles) {
-      const cache: Record<string, string> = {};
-      profiles.forEach((p: any) => { if (p.email) cache[p.email] = p.id; });
-      setProfileCache(cache);
+      setTeamMembers(profiles as { id: string; name: string; email: string }[]);
     }
   };
 
@@ -160,28 +159,11 @@ export default function MeetingDetailPage() {
 
     setActionSubmitting(true);
     try {
-      let assigneeId: string;
-
-      if (actionForm.assigneeEmail && actionForm.assigneeEmail.includes("@")) {
-        // Resolve from cache or fetch
-        if (profileCache[actionForm.assigneeEmail]) {
-          assigneeId = profileCache[actionForm.assigneeEmail];
-        } else {
-          const { data: profile } = await supabase
-            .from("profiles")
-            .select("id")
-            .eq("email", actionForm.assigneeEmail)
-            .single();
-          if (!profile) {
-            toast.error("Email tidak ditemukan di tim");
-            setActionSubmitting(false);
-            return;
-          }
-          assigneeId = profile.id;
-        }
-      } else {
-        const { data: { user } } = await supabase.auth.getUser();
-        assigneeId = user!.id;
+      const assigneeId = actionForm.assigneeId || (await supabase.auth.getUser()).data.user?.id;
+      if (!assigneeId) {
+        toast.error("Gagal menentukan assignee");
+        setActionSubmitting(false);
+        return;
       }
 
       const { error } = await supabase.from("action_items").insert({
@@ -195,7 +177,7 @@ export default function MeetingDetailPage() {
 
       toast.success("Action item ditambahkan!");
       setShowAddAction(false);
-      setActionForm({ assigneeEmail: "", task: "", dueDate: "" });
+      setActionForm({ assigneeId: "", task: "", dueDate: "" });
       loadMeeting();
     } catch (err: any) {
       toast.error(err.message || "Gagal menambah action item");
@@ -595,16 +577,23 @@ export default function MeetingDetailPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Assignee (email)</label>
-                <input
-                  type="email"
-                  value={actionForm.assigneeEmail}
-                  onChange={(e) => setActionForm({ ...actionForm, assigneeEmail: e.target.value })}
-                  placeholder="Kosongkan untuk diri sendiri"
-                  className="w-full rounded-xl border border-gray-300 px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-                />
+                <label className="block text-sm font-medium text-gray-700 mb-1">Assignee</label>
+                <select
+                  value={actionForm.assigneeId}
+                  onChange={(e) => setActionForm({ ...actionForm, assigneeId: e.target.value })}
+                  className="w-full rounded-xl border border-gray-300 px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all bg-white"
+                >
+                  <option value="">— Diri sendiri —</option>
+                  {teamMembers
+                    .filter((m) => m.name)
+                    .map((member) => (
+                      <option key={member.id} value={member.id}>
+                        {member.name} {member.email ? `(${member.email})` : ""}
+                      </option>
+                    ))}
+                </select>
                 <p className="mt-1 text-[10px] text-gray-400">
-                  Diri sendiri akan terisi jika dikosongkan
+                  Pilih anggota tim atau kosongkan untuk diri sendiri
                 </p>
               </div>
               <div>
