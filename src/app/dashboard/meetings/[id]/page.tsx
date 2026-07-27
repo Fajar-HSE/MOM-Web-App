@@ -189,54 +189,125 @@ export default function MeetingDetailPage() {
   };
 
   const handleExportPDF = () => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      toast.error('Popup diblokir. Izinkan popup untuk export PDF.');
-      return;
+    const { jsPDF } = require('jspdf');
+
+    const doc = new jsPDF('p', 'mm', 'a4');
+    const pageWidth = doc.internal.pageSize.getWidth();
+    let y = 20;
+    const margin = 20;
+    const lineHeight = 7;
+    const contentWidth = pageWidth - 2 * margin;
+
+    // Helper functions
+    const addTitle = (text: string) => {
+      doc.setFontSize(16);
+      doc.setFont('helvetica', 'bold');
+      doc.text(text, margin, y);
+      y += 8;
+    };
+
+    const addSubtitle = (text: string) => {
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(100);
+      doc.text(text, margin, y);
+      y += 5;
+    };
+
+    const addSectionHeader = (text: string) => {
+      y += 4;
+      doc.setFontSize(12);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(0);
+      doc.text(text, margin, y);
+      y += 2;
+      doc.setDrawColor(200);
+      doc.line(margin, y, pageWidth - margin, y);
+      y += 6;
+    };
+
+    const addNoteItem = (label: string, content: string, color: number[]) => {
+      // Check page break
+      if (y > 270) {
+        doc.addPage();
+        y = 20;
+      }
+      doc.setFontSize(9);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(...color);
+      doc.text(label, margin, y);
+      y += 4;
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(50);
+      const lines = doc.splitTextToSize(content, contentWidth - 4);
+      doc.text(lines, margin + 2, y);
+      y += lines.length * lineHeight + 4;
+    };
+
+    const addActionItem = (num: number, task: string, assignee: string, due: string) => {
+      if (y > 270) {
+        doc.addPage();
+        y = 20;
+      }
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(0);
+      doc.text(`#${num} ${task}`, margin, y);
+      y += 5;
+      doc.setFontSize(9);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(100);
+      doc.text(`Assignee: ${assignee}  |  Tenggat: ${due}`, margin + 4, y);
+      y += 7;
+    };
+
+    // --- Build PDF ---
+    addTitle(meetingTitle);
+    addSubtitle(`${new Date(meetingDate).toLocaleString('id-ID', { dateStyle: 'full', timeStyle: 'short' })}`);
+    addSubtitle(`Peserta: ${participants.length > 0 ? participants.join(', ') : '—'}`);
+    addSubtitle('Status: Final');
+
+    addSectionHeader('Catatan Rapat');
+
+    if (notes.length === 0) {
+      doc.setFontSize(10);
+      doc.setTextColor(150);
+      doc.text('Tidak ada catatan.', margin + 2, y);
+      y += 6;
+    } else {
+      notes.forEach(note => {
+        const color = note.category === 'info' ? [59, 130, 246] : note.category === 'discussion' ? [249, 115, 22] : [34, 197, 94];
+        const label = note.category === 'info' ? 'INFORMASI' : note.category === 'discussion' ? 'DISKUSI' : 'KEPUTUSAN';
+        addNoteItem(label, note.content, color);
+      });
     }
 
-    const noteHtml = notes.map(note =>
-      `<div style="margin-bottom:12px;padding:8px 12px;border-left:3px solid ${note.category === 'info' ? '#3B82F6' : note.category === 'discussion' ? '#F97316' : '#22C55E'};background:#f9fafb;border-radius:4px">
-        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#6b7280;margin-bottom:4px">${note.category === 'info' ? 'Informasi' : note.category === 'discussion' ? 'Diskusi' : 'Keputusan'}</div>
-        <p style="margin:0;font-size:14px">${note.content}</p>
-      </div>`
-    ).join('');
+    addSectionHeader('Action Items');
 
-    const actionHtml = actions.map((a, i) =>
-      `<div style="margin-bottom:8px;padding:8px 12px;border:1px solid #e5e7eb;border-radius:4px">
-        <div style="font-size:12px;font-weight:700;color:#6b7280">#${i + 1} ${a.task}</div>
-        <div style="font-size:12px;color:#6b7280;margin-top:4px">
-          <strong>Assignee:</strong> ${(a.profile as Record<string, any>)?.name || '—'} |
-          <strong>Tenggat:</strong> ${new Date(a.due_date).toLocaleDateString('id-ID', { dateStyle: 'medium' })}
-        </div>
-      </div>`
-    ).join('');
+    if (actions.length === 0) {
+      doc.setFontSize(10);
+      doc.setTextColor(150);
+      doc.text('Tidak ada action items.', margin + 2, y);
+      y += 6;
+    } else {
+      actions.forEach((a, i) => {
+        addActionItem(
+          i + 1,
+          a.task,
+          (a.profile as Record<string, any>)?.name || '—',
+          new Date(a.due_date).toLocaleDateString('id-ID', { dateStyle: 'medium' })
+        );
+      });
+    }
 
-    printWindow.document.write(`
-      <html><head><title>${meetingTitle} - MOM</title>
-      <style>
-        body { font-family: 'Segoe UI', Arial, sans-serif; padding: 40px; max-width: 800px; margin: auto; color: #111; }
-        h1 { font-size: 22px; margin: 0 0 4px; }
-        .meta { color: #6b7280; font-size: 13px; margin-bottom: 24px; }
-        h2 { font-size: 16px; margin: 24px 0 12px; border-bottom: 1px solid #e5e7eb; padding-bottom: 6px; }
-        @media print { body { padding: 20px; } }
-      </style></head>
-      <body>
-        <h1>${meetingTitle}</h1>
-        <div class="meta">
-          <div>${new Date(meetingDate).toLocaleString('id-ID', { dateStyle: 'full', timeStyle: 'short' })}</div>
-          <div><strong>Peserta:</strong> ${participants.length > 0 ? participants.join(', ') : '—'}</div>
-          <div><strong>Status:</strong> Final</div>
-        </div>
-        <h2>Catatan Rapat</h2>
-        ${notes.length > 0 ? noteHtml : '<p style="color:#9ca3af">Tidak ada catatan.</p>'}
-        <h2>Action Items</h2>
-        ${actions.length > 0 ? actionHtml : '<p style="color:#9ca3af">Tidak ada action items.</p>'}
-        <div class="meta" style="margin-top:32px;font-size:11px">Dicetak dari MOM Web App</div>
-        <script>window.print();<\/script>
-      </body></html>
-    `);
-    printWindow.document.close();
+    // Footer
+    doc.setFontSize(8);
+    doc.setTextColor(180);
+    doc.text(`Dicetak dari MOM Web App — ${new Date().toLocaleString('id-ID')}`, margin, 290);
+
+    doc.save(`MOM-${meetingTitle.replace(/[^a-z0-9]/gi, '_').substring(0, 40)}.pdf`);
+    toast.success('PDF berhasil didownload!');
   };
 
   const CategoryIcon = ({ category }: { category: string }) => {
