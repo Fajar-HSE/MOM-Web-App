@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { toast } from "react-hot-toast";
-import { Shield, UserCog, Loader2, Search, ArrowUpDown, Crown, Users, Mail, Calendar } from "lucide-react";
+import { Shield, Loader2, Search, Crown, Users, Calendar, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type Profile = {
@@ -26,6 +26,8 @@ export default function AdminUsersPage() {
   const [search, setSearch] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
   const [promoting, setPromoting] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
   useEffect(() => {
     checkAdmin();
@@ -34,6 +36,7 @@ export default function AdminUsersPage() {
   const checkAdmin = async () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
+    setCurrentUserId(user.id);
 
     const { data: profile } = await supabase
       .from("profiles")
@@ -79,6 +82,27 @@ export default function AdminUsersPage() {
     if (currentRole === "admin") return "member";
     if (currentRole === "host") return "admin";
     return "host";
+  };
+
+  const handleDeleteUser = async (userId: string, userName: string) => {
+    if (!confirm(`Hapus user "${userName}"? Semua data terkait akan ikut terhapus.`)) return;
+
+    setDeleting(userId);
+    try {
+      const res = await fetch("/api/admin/delete-user", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Gagal menghapus");
+      toast.success(`User ${userName} berhasil dihapus`);
+      loadProfiles();
+    } catch (err: any) {
+      toast.error(err.message || "Gagal menghapus user");
+    } finally {
+      setDeleting(null);
+    }
   };
 
   const filtered = profiles.filter(
@@ -153,7 +177,7 @@ export default function AdminUsersPage() {
 
       {/* Info card */}
       <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 text-sm text-amber-800">
-        <strong>⚠️ Klik tombol role</strong> untuk mengganti peran user. Urutan: <strong>Member</strong> → <strong>Host</strong> → <strong>Admin</strong> (siklus). Hati-hati memberikan akses Admin.
+        <strong>⚠️ Kelola pengguna:</strong> Klik tombol role untuk naik/turunkan jabatan. <strong>Hapus</strong> untuk menghapus user permanen. Kamu tidak bisa menghapus dirimu sendiri.
       </div>
 
       {/* Table */}
@@ -174,14 +198,24 @@ export default function AdminUsersPage() {
                 const cfg = roleConfig[profile.role];
                 const Icon = cfg.icon;
                 return (
-                  <tr key={profile.id} className="hover:bg-gray-50/50 transition-colors">
+                  <tr key={profile.id} className={cn("hover:bg-gray-50/50 transition-colors", profile.id === currentUserId && "bg-primary/5")}>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary-light text-sm font-bold text-white shadow-sm">
+                        <div className={cn(
+                          "flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold text-white shadow-sm",
+                          profile.role === "admin"
+                            ? "bg-gradient-to-br from-purple-500 to-purple-600"
+                            : profile.role === "host"
+                              ? "bg-gradient-to-br from-blue-500 to-blue-600"
+                              : "bg-gradient-to-br from-primary to-primary-light"
+                        )}>
                           {(profile.name || "?").charAt(0).toUpperCase()}
                         </div>
                         <span className="text-sm font-semibold text-gray-900">
                           {profile.name || "Tanpa Nama"}
+                          {profile.id === currentUserId && (
+                            <span className="ml-2 text-[10px] text-primary font-medium">(Kamu)</span>
+                          )}
                         </span>
                       </div>
                     </td>
@@ -202,32 +236,49 @@ export default function AdminUsersPage() {
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right">
-                      {profile.role === "admin" ? (
-                        <button
-                          onClick={() => updateRole(profile.id, "member")}
-                          disabled={promoting === profile.id}
-                          className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100 border border-red-200 disabled:opacity-50 transition-all"
-                        >
-                          {promoting === profile.id ? "..." : "Turunkan"}
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => updateRole(profile.id, toggleRole(profile.role))}
-                          disabled={promoting === profile.id}
-                          className={cn(
-                            "rounded-lg px-3 py-1.5 text-xs font-semibold border disabled:opacity-50 transition-all",
-                            profile.role === "host"
-                              ? "bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100"
-                              : "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100"
-                          )}
-                        >
-                          {promoting === profile.id
-                            ? "..."
-                            : profile.role === "host"
-                              ? "Jadikan Admin"
-                              : "Jadikan Host"}
-                        </button>
-                      )}
+                      <div className="flex items-center justify-end gap-2">
+                        {/* Role toggle */}
+                        {profile.id === currentUserId ? (
+                          <span className="text-xs text-gray-400 italic">Dirimu</span>
+                        ) : profile.role === "admin" ? (
+                          <button
+                            onClick={() => updateRole(profile.id, "member")}
+                            disabled={promoting === profile.id}
+                            className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100 border border-red-200 disabled:opacity-50 transition-all"
+                          >
+                            {promoting === profile.id ? "..." : "Turunkan"}
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => updateRole(profile.id, toggleRole(profile.role))}
+                            disabled={promoting === profile.id}
+                            className={cn(
+                              "rounded-lg px-3 py-1.5 text-xs font-semibold border disabled:opacity-50 transition-all",
+                              profile.role === "host"
+                                ? "bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100"
+                                : "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100"
+                            )}
+                          >
+                            {promoting === profile.id
+                              ? "..."
+                              : profile.role === "host"
+                                ? "Jadikan Admin"
+                                : "Jadikan Host"}
+                          </button>
+                        )}
+
+                        {/* Delete — only for non-self, non-admin users */}
+                        {profile.id !== currentUserId && (
+                          <button
+                            onClick={() => handleDeleteUser(profile.id, profile.name || profile.email)}
+                            disabled={deleting === profile.id}
+                            className="rounded-lg p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 transition-all"
+                            title="Hapus user"
+                          >
+                            {deleting === profile.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 );

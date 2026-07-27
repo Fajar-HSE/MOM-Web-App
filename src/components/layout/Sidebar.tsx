@@ -34,7 +34,8 @@ export function Sidebar() {
   }, []);
 
   const adminNav = [
-    { name: "Kelola Admin", href: "/dashboard/admin/users", icon: Crown },
+    { name: "Kelola User", href: "/dashboard/admin/users", icon: Crown },
+    { name: "Semua Rapat", href: "/dashboard/admin/meetings", icon: FileText },
   ];
 
   return (

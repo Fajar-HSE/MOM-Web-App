@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Mail, Shield, User, UserPlus, X, Loader2, CheckCircle, Clock } from "lucide-react";
+import { Mail, Shield, UserPlus, X, Loader2, Clock, Trash2, Crown } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import toast from "react-hot-toast";
@@ -13,11 +13,17 @@ type Profile = {
   role: string;
 };
 
-const roleConfig: Record<string, { label: string; bg: string; text: string }> = {
-  admin: { label: "Admin", bg: "bg-purple-50", text: "text-purple-700" },
-  host: { label: "Host", bg: "bg-blue-50", text: "text-blue-700" },
-  member: { label: "Member", bg: "bg-gray-100", text: "text-gray-600" },
+const roleConfig: Record<string, { label: string; bg: string; text: string; icon: any }> = {
+  admin: { label: "Admin", bg: "bg-purple-50", text: "text-purple-700", icon: Crown },
+  host: { label: "Host", bg: "bg-blue-50", text: "text-blue-700", icon: Shield },
+  member: { label: "Member", bg: "bg-gray-100", text: "text-gray-600", icon: Shield },
 };
+
+const roleOptions = [
+  { value: "member", label: "Member" },
+  { value: "host", label: "Host" },
+  { value: "admin", label: "Admin" },
+];
 
 export default function TeamPage() {
   const [members, setMembers] = useState<Profile[]>([]);
@@ -25,10 +31,27 @@ export default function TeamPage() {
   const [inviteLoading, setInviteLoading] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState("member");
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
 
   useEffect(() => {
+    checkUser();
     loadTeam();
   }, []);
+
+  const checkUser = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    setCurrentUserId(user.id);
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+    if (profile?.role === "admin") setIsAdmin(true);
+  };
 
   const loadTeam = async () => {
     const { data: profiles } = await supabase
@@ -54,18 +77,43 @@ export default function TeamPage() {
       const res = await fetch("/api/invite", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: inviteEmail }),
+        body: JSON.stringify({ email: inviteEmail, role: inviteRole }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Gagal mengundang");
 
-      toast.success(`Undangan dikirim ke ${inviteEmail} ✉️`);
+      toast.success(`Undangan ${inviteRole} dikirim ke ${inviteEmail} ✉️`);
       setShowInviteModal(false);
       setInviteEmail("");
+      setInviteRole("member");
+      loadTeam();
     } catch (err: any) {
       toast.error(err.message || "Gagal mengundang");
     } finally {
       setInviteLoading(false);
+    }
+  };
+
+  const handleDeleteMember = async (memberId: string, memberName: string) => {
+    if (!confirm(`Hapus anggota "${memberName}" dari tim? Tindakan ini tidak bisa dibatalkan.`)) return;
+
+    setDeleting(memberId);
+    try {
+      // Delete from auth.users using service role API
+      const res = await fetch("/api/admin/delete-user", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: memberId }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Gagal menghapus");
+
+      toast.success(`Anggota ${memberName} berhasil dihapus`);
+      loadTeam();
+    } catch (err: any) {
+      toast.error(err.message || "Gagal menghapus anggota");
+    } finally {
+      setDeleting(null);
     }
   };
 
@@ -87,13 +135,15 @@ export default function TeamPage() {
             {members.length} anggota tim
           </p>
         </div>
-        <button
-          onClick={() => setShowInviteModal(true)}
-          className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-primary to-primary-light px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:from-primary-dark hover:to-primary transition-all active:scale-95"
-        >
-          <UserPlus className="h-4 w-4" />
-          Undang Anggota
-        </button>
+        {isAdmin && (
+          <button
+            onClick={() => setShowInviteModal(true)}
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-primary to-primary-light px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:from-primary-dark hover:to-primary transition-all active:scale-95"
+          >
+            <UserPlus className="h-4 w-4" />
+            Undang Anggota
+          </button>
+        )}
       </div>
 
       {/* Member Grid */}
@@ -109,14 +159,43 @@ export default function TeamPage() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {members.map((member) => {
             const role = roleConfig[member.role] || roleConfig.member;
+            const Icon = role.icon;
             return (
               <div
                 key={member.id}
-                className="group relative rounded-xl bg-white p-5 shadow-sm border border-gray-100 transition-all hover:shadow-md hover:-translate-y-0.5"
+                className={cn(
+                  "group relative rounded-xl bg-white p-5 shadow-sm border transition-all hover:shadow-md hover:-translate-y-0.5",
+                  member.id === currentUserId ? "border-primary/30 ring-1 ring-primary/10" : "border-gray-100"
+                )}
               >
+                {member.id === currentUserId && (
+                  <span className="absolute top-2 right-2 text-[9px] font-semibold text-primary bg-primary/5 px-1.5 py-0.5 rounded">
+                    KAMU
+                  </span>
+                )}
+
+                {/* Delete button — only admin and not self */}
+                {isAdmin && member.id !== currentUserId && (
+                  <button
+                    onClick={() => handleDeleteMember(member.id, member.name || member.email || "")}
+                    disabled={deleting === member.id}
+                    className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-all"
+                    title="Hapus anggota"
+                  >
+                    {deleting === member.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                  </button>
+                )}
+
                 <div className="flex items-start gap-4">
                   {/* Avatar */}
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary-light shadow-sm">
+                  <div className={cn(
+                    "flex h-12 w-12 shrink-0 items-center justify-center rounded-full shadow-sm",
+                    member.role === "admin"
+                      ? "bg-gradient-to-br from-purple-500 to-purple-600"
+                      : member.role === "host"
+                        ? "bg-gradient-to-br from-blue-500 to-blue-600"
+                        : "bg-gradient-to-br from-primary to-primary-light"
+                  )}>
                     <span className="text-base font-bold text-white">
                       {(member.name || "?").charAt(0).toUpperCase()}
                     </span>
@@ -129,7 +208,7 @@ export default function TeamPage() {
                         {member.name || "Tanpa Nama"}
                       </p>
                       <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold", role.bg, role.text)}>
-                        <Shield className="h-2.5 w-2.5" />
+                        <Icon className="h-2.5 w-2.5" />
                         {role.label}
                       </span>
                     </div>
@@ -187,15 +266,41 @@ export default function TeamPage() {
                   onKeyDown={(e) => e.key === "Enter" && handleInvite()}
                   className="block w-full rounded-xl border border-gray-300 px-4 py-3 text-sm focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
                 />
-                <p className="mt-1.5 text-xs text-gray-400 flex items-start gap-1.5">
-                  <Clock className="h-3 w-3 mt-0.5 shrink-0" />
-                  Anggota akan menerima email untuk membuat akun. Proses 1-2 menit.
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                  Role
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {roleOptions.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setInviteRole(opt.value)}
+                      className={cn(
+                        "rounded-xl px-3 py-2.5 text-sm font-semibold border transition-all",
+                        inviteRole === opt.value
+                          ? opt.value === "admin"
+                            ? "bg-purple-50 border-purple-300 text-purple-700 ring-2 ring-purple-200"
+                            : opt.value === "host"
+                              ? "bg-blue-50 border-blue-300 text-blue-700 ring-2 ring-blue-200"
+                              : "bg-gray-50 border-gray-300 text-gray-700 ring-2 ring-gray-200"
+                          : "bg-white border-gray-200 text-gray-500 hover:border-gray-300"
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-1.5 text-xs text-gray-400">
+                  Anggota baru langsung mendapat akses sesuai role yang dipilih.
                 </p>
               </div>
 
               <div className="rounded-xl bg-blue-50 border border-blue-100 p-4">
                 <p className="text-xs text-blue-700 leading-relaxed">
-                  ✉️ <strong>Alur undangan:</strong> Email dikirim → klik tautan → buat password → login. User langsung masuk sebagai <strong>Member</strong>.
+                  ✉️ Email dikirim → klik tautan → buat password → login sebagai <strong>{roleOptions.find(o => o.value === inviteRole)?.label}</strong>.
                 </p>
               </div>
             </div>
