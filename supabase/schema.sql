@@ -79,8 +79,10 @@ CREATE POLICY "Create meetings" ON public.meetings FOR INSERT WITH CHECK (create
 CREATE POLICY "Update own meetings" ON public.meetings FOR UPDATE USING (created_by = auth.uid());
 CREATE POLICY "Delete own meetings" ON public.meetings FOR DELETE USING (created_by = auth.uid());
 
--- MEETING PARTICIPANTS (hanya lihat partisipasi sendiri)
-CREATE POLICY "View own participations" ON public.meeting_participants FOR SELECT USING (user_id = auth.uid());
+-- MEETING PARTICIPANTS (creator meeting lihat semua, peserta lihat sendiri)
+CREATE POLICY "View participants" ON public.meeting_participants FOR SELECT
+  USING (user_id = auth.uid()
+    OR EXISTS (SELECT 1 FROM public.meetings WHERE id = meeting_id AND created_by = auth.uid()));
 CREATE POLICY "Add participants" ON public.meeting_participants FOR INSERT
   WITH CHECK (EXISTS (SELECT 1 FROM public.meetings WHERE id = meeting_id AND created_by = auth.uid()));
 CREATE POLICY "Remove participants" ON public.meeting_participants FOR DELETE

@@ -188,6 +188,57 @@ export default function MeetingDetailPage() {
     }
   };
 
+  const handleExportPDF = () => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('Popup diblokir. Izinkan popup untuk export PDF.');
+      return;
+    }
+
+    const noteHtml = notes.map(note =>
+      `<div style="margin-bottom:12px;padding:8px 12px;border-left:3px solid ${note.category === 'info' ? '#3B82F6' : note.category === 'discussion' ? '#F97316' : '#22C55E'};background:#f9fafb;border-radius:4px">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#6b7280;margin-bottom:4px">${note.category === 'info' ? 'Informasi' : note.category === 'discussion' ? 'Diskusi' : 'Keputusan'}</div>
+        <p style="margin:0;font-size:14px">${note.content}</p>
+      </div>`
+    ).join('');
+
+    const actionHtml = actions.map((a, i) =>
+      `<div style="margin-bottom:8px;padding:8px 12px;border:1px solid #e5e7eb;border-radius:4px">
+        <div style="font-size:12px;font-weight:700;color:#6b7280">#${i + 1} ${a.task}</div>
+        <div style="font-size:12px;color:#6b7280;margin-top:4px">
+          <strong>Assignee:</strong> ${(a.profile as Record<string, any>)?.name || '—'} |
+          <strong>Tenggat:</strong> ${new Date(a.due_date).toLocaleDateString('id-ID', { dateStyle: 'medium' })}
+        </div>
+      </div>`
+    ).join('');
+
+    printWindow.document.write(`
+      <html><head><title>${meetingTitle} - MOM</title>
+      <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; padding: 40px; max-width: 800px; margin: auto; color: #111; }
+        h1 { font-size: 22px; margin: 0 0 4px; }
+        .meta { color: #6b7280; font-size: 13px; margin-bottom: 24px; }
+        h2 { font-size: 16px; margin: 24px 0 12px; border-bottom: 1px solid #e5e7eb; padding-bottom: 6px; }
+        @media print { body { padding: 20px; } }
+      </style></head>
+      <body>
+        <h1>${meetingTitle}</h1>
+        <div class="meta">
+          <div>${new Date(meetingDate).toLocaleString('id-ID', { dateStyle: 'full', timeStyle: 'short' })}</div>
+          <div><strong>Peserta:</strong> ${participants.length > 0 ? participants.join(', ') : '—'}</div>
+          <div><strong>Status:</strong> Final</div>
+        </div>
+        <h2>Catatan Rapat</h2>
+        ${notes.length > 0 ? noteHtml : '<p style="color:#9ca3af">Tidak ada catatan.</p>'}
+        <h2>Action Items</h2>
+        ${actions.length > 0 ? actionHtml : '<p style="color:#9ca3af">Tidak ada action items.</p>'}
+        <div class="meta" style="margin-top:32px;font-size:11px">Dicetak dari MOM Web App</div>
+        <script>window.print();<\/script>
+      </body></html>
+    `);
+    printWindow.document.close();
+  };
+
   const CategoryIcon = ({ category }: { category: string }) => {
     if (category === "info") return <Info className="h-4 w-4 text-blue-500 mt-1" />;
     if (category === "discussion") return <MessageSquare className="h-4 w-4 text-orange-500 mt-1" />;
@@ -224,8 +275,8 @@ export default function MeetingDetailPage() {
 
         <div className="flex gap-3">
           {isFinal ? (
-            <button onClick={() => toast.success("Mendownload PDF...")}
-              className="inline-flex items-center gap-2 rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 transition-colors">
+            <button onClick={handleExportPDF}
+              className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary/90 transition-colors">
               <FileDown className="h-4 w-4" /> Export PDF
             </button>
           ) : (

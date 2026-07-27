@@ -34,13 +34,9 @@ export default function TeamPage() {
       .select("*")
       .order("name", { ascending: true });
 
-    // Get emails from auth
-    const { data: { user } } = await supabase.auth.getUser();
-    const currentUserEmail = user?.email;
-
     setMembers((profiles || []).map((p: any) => ({
       ...p,
-      email: currentUserEmail || "—",
+      email: p.email || "—",
     })));
     setLoading(false);
   };
