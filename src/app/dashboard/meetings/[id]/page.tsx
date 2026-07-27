@@ -188,8 +188,8 @@ export default function MeetingDetailPage() {
     }
   };
 
-  const handleExportPDF = () => {
-    const { jsPDF } = require('jspdf');
+  const handleExportPDF = async () => {
+    const { default: jsPDF } = await import('jspdf');
 
     const doc = new jsPDF('p', 'mm', 'a4');
     const pageWidth = doc.internal.pageSize.getWidth();
