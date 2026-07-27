@@ -1,16 +1,56 @@
 @import "tailwindcss";
 
 @theme {
-  --color-primary: #0B57D0;
-  --color-primary-foreground: #ffffff;
+  --color-primary: #004B87;
+  --color-primary-light: #0B63B0;
+  --color-primary-dark: #00315A;
+  --color-secondary: #F47920;
+  --color-secondary-light: #FF9447;
+  --color-accent: #E4002B;
+  --color-surface: #f8fafc;
+  --color-sidebar: #0f172a;
+  --color-sidebar-hover: #1e293b;
+  --color-sidebar-active: rgba(0, 75, 135, 0.3);
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
 }
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f0f2f5;
+  --foreground: #0f172a;
 }
 
 body {
-  background-color: var(--background);
+  background: linear-gradient(135deg, #f0f2f5 0%, #e8ecf1 100%);
   color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Glass card utility */
+.glass-card {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+/* Modal overlay */
+.modal-overlay {
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
