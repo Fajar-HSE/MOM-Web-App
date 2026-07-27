@@ -278,7 +278,7 @@ export default function MeetingDetailPage() {
       doc.line(margin, y, pageWidth - margin, y);
       y += 6;
     };
-    const addNote = (label: string, content: string, color: [number, number, number]) => {
+    const addNote = (label: string, content: string, color: readonly [number, number, number]) => {
       if (y > 270) { doc.addPage(); y = 20; }
       doc.setFontSize(9); doc.setFont("helvetica", "bold"); doc.setTextColor(...color);
       doc.text(label, margin, y); y += 4;
