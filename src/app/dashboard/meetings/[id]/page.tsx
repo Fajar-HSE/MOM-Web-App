@@ -48,10 +48,25 @@ export default function MeetingDetailPage() {
   // Team members for assignee dropdown
   const [teamMembers, setTeamMembers] = useState<{ id: string; name: string; email: string }[]>([]);
 
+  // Check if current user is admin
+  const [isAdmin, setIsAdmin] = useState(false);
+
   useEffect(() => {
     loadMeeting();
     loadTeamMembers();
+    checkAdmin();
   }, [meetingId]);
+
+  const checkAdmin = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+    if (profile?.role === "admin") setIsAdmin(true);
+  };
 
   const loadTeamMembers = async () => {
     const { data: profiles } = await supabase

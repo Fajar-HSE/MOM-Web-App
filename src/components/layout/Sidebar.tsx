@@ -2,9 +2,10 @@
 
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { LayoutDashboard, Users, FileText, CheckSquare, Menu, X } from "lucide-react";
+import { LayoutDashboard, Users, FileText, CheckSquare, Menu, X, Shield, Crown } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { supabase } from "@/lib/supabase/client";
 
 const navigation = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
@@ -16,6 +17,25 @@ const navigation = [
 export function Sidebar() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (!user) return;
+      supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .single()
+        .then(({ data }) => {
+          if (data?.role === "admin") setIsAdmin(true);
+        });
+    });
+  }, []);
+
+  const adminNav = [
+    { name: "Kelola Admin", href: "/dashboard/admin/users", icon: Crown },
+  ];
 
   return (
     <>
@@ -90,6 +110,46 @@ export function Sidebar() {
                 </Link>
               );
             })}
+
+            {/* Admin section — only visible to admins */}
+            {isAdmin && (
+              <>
+                <div className="pt-4 pb-1">
+                  <p className="px-3 text-[10px] font-semibold uppercase tracking-widest text-purple-400">
+                    Admin
+                  </p>
+                </div>
+                {adminNav.map((item) => {
+                  const isActive =
+                    pathname === item.href || pathname?.startsWith(`${item.href}/`);
+                  return (
+                    <Link
+                      key={item.name}
+                      href={item.href}
+                      onClick={() => setMobileOpen(false)}
+                      className={cn(
+                        isActive
+                          ? "bg-purple-500/20 text-white"
+                          : "text-gray-400 hover:bg-sidebar-hover hover:text-white",
+                        "group flex items-center rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-200"
+                      )}
+                    >
+                      <item.icon
+                        className={cn(
+                          isActive ? "text-purple-400" : "text-gray-500 group-hover:text-white",
+                          "mr-3 h-5 w-5 flex-shrink-0 transition-colors"
+                        )}
+                        aria-hidden="true"
+                      />
+                      {item.name}
+                      {isActive && (
+                        <span className="ml-auto h-2 w-2 rounded-full bg-purple-400" />
+                      )}
+                    </Link>
+                  );
+                })}
+              </>
+            )}
           </nav>
 
           {/* Bottom branding */}
