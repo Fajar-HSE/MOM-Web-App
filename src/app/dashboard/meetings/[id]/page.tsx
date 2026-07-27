@@ -304,7 +304,7 @@ export default function MeetingDetailPage() {
       doc.text("Tidak ada catatan.", margin + 2, y); y += 6;
     } else {
       notes.forEach((note) => {
-        const color = note.category === "info" ? [59, 130, 246] : note.category === "discussion" ? [249, 115, 22] : [34, 197, 94];
+        const color = note.category === "info" ? [59, 130, 246] as const : note.category === "discussion" ? [249, 115, 22] as const : [34, 197, 94] as const;
         const label = note.category === "info" ? "INFORMASI" : note.category === "discussion" ? "DISKUSI" : "KEPUTUSAN";
         addNote(label, note.content, color);
       });
